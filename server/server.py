@@ -385,4 +385,9 @@ def on_send(data):
             return
         if created:
             metrics.increment("messages_stored")
-        
+        for member in db.get_members(stored["conversation_id"]):
+            socketio.emit(
+                "new_message",
+                stored,
+                to=f"user:{member.casefold()}"
+            )
