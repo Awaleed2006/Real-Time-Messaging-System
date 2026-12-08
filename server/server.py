@@ -345,3 +345,15 @@ def on_leave(data):
             f"conversation:{str((data or {}).get('conversation_id', ''))}"
         )
  @socketio.on("send_message")
+def on_send(data):
+    
+
+        username = session.get("username")
+        if not username:
+
+            emit(
+                "chat_error",
+                {"error": "Login required."}
+            )
+
+            return
