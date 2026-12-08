@@ -212,3 +212,79 @@ def create_app(test_config=None):
         )
         return jsonify(conversation_id=cid)
 
+# -------------------------
+    # CONVERSATIONS
+    # -------------------------
+
+    @app.get("/api/conversations")
+    def conversations():
+
+        username = session.get("username")
+
+        if not username:
+            return jsonify(error="Login required."), 401
+
+        return jsonify(
+            conversations=db.list_conversations(username)
+        )
+
+    # -------------------------
+    # MARK CONVERSATION AS READ
+    # -------------------------
+
+    @app.post("/api/read/<path:conversation_id>")
+     def mark_read(conversation_id):
+        username = session.get("username")
+        if not username:
+            return jsonify(error="Login required."), 401
+        if not db.mark_conversation_read(username, conversation_id):
+            return jsonify(error="Conversation not found."), 404
+            socketio.emit(
+            "conversations_changed", {},
+            to=f"user:{username.casefold()}"
+        )
+        return jsonify(status="read", unread_count=0)
+ @app.get("/api/history/<path:conversation_id>")
+    def history(conversation_id):
+
+        username = session.get("username")
+
+        if not username:
+            return jsonify(error="Login required."), 401
+
+        if not db.user_can_access_conversation(
+            username, conversation_id
+        ):
+            return jsonify(
+                error="Conversation not found."
+            ), 404
+
+        return jsonify(
+            messages=db.get_messages(conversation_id)
+        )
+         @app.post("/api/groups")
+    def groups():
+
+        username = session.get("username")
+
+        if not username:
+            return jsonify(error="Login required."), 401
+
+        data = request.get_json(silent=True) or {}
+try:
+            cid = db.create_group(
+                data.get("name", ""),
+                username,
+                data.get("members", [])
+            )
+
+        except (ValueError, TypeError) as exc:
+            return jsonify(error=str(exc)), 400
+
+        for member in db.get_members(cid):
+            socketio.emit(
+                "conversations_changed", {},
+                to=f"user:{member.casefold()}"
+            )
+
+        return jsonify(conversation_id=cid), 201
