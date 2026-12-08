@@ -304,4 +304,10 @@ try:
    for conv in db.list_conversations(username):
        join_room(f"conversation:{conv['conversation_id']}")
 metrics.increment("connections")
-       
+emit(
+            "connection_status",
+            {
+                "connected": True,
+                "username": username
+            }
+        )
