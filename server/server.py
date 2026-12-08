@@ -288,3 +288,7 @@ try:
             )
 
         return jsonify(conversation_id=cid), 201
+@app.get("/api/metrics")
+ def api_metrics():
+     if not session.get("username"):
+            return jsonify(error="Login required."), 401
