@@ -338,3 +338,4 @@ emit(
             "conversation_joined",
             {"conversation_id": cid}
         )
+@socketio.on("leave_conversation")
