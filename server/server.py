@@ -339,3 +339,8 @@ emit(
             {"conversation_id": cid}
         )
 @socketio.on("leave_conversation")
+def on_leave(data):
+
+        leave_room(
+            f"conversation:{str((data or {}).get('conversation_id', ''))}"
+        )
