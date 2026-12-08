@@ -311,3 +311,7 @@ emit(
                 "username": username
             }
         )
+ @socketio.on("disconnect")
+    def on_disconnect(reason=None):
+
+        metrics.increment("disconnects")
