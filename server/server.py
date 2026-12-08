@@ -179,4 +179,36 @@ def create_app(test_config=None):
         return jsonify(
             users=db.list_users(exclude=username)
         )
+       # -------------------------
+    # DIRECT CONVERSATION
+    # -------------------------
+
+    @app.post("/api/direct")
+    def direct():
+
+        username = session.get("username")
+
+        if not username:
+            return jsonify(error="Login required."), 401
+
+        other = str(
+            (request.get_json(silent=True) or {}).get("username", "")
+        ).strip()
+
+        if not db.get_user(other):
+            return jsonify(
+                error="That user does not exist."
+            ), 404
+
+        if other.casefold() == username.casefold():
+            return jsonify(
+                error="You cannot message yourself."
+            ), 400
+
+        cid = db.ensure_direct_conversation(username, other)
+        socketio.emit(
+            "conversations_changed", {},
+            to=f"user:{other.casefold()}"
+        )
+        return jsonify(conversation_id=cid)
 
