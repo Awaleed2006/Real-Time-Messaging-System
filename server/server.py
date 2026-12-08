@@ -9,6 +9,8 @@ from database.database import Database
 from server.message_manager import MessageManager
 from server.metrics import Metrics
 from protocols.message_format import normalize_message
+
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 # Allow connections from other devices on the network
@@ -65,7 +67,8 @@ def create_app(test_config=None):
         if request.path == "/" or request.path.startswith("/static/"):
             resp.headers["Cache-Control"] = "no-store"
         return resp
- # -------------------------
+
+    # -------------------------
     # HEALTH CHECK
     # -------------------------
 
@@ -109,7 +112,8 @@ def create_app(test_config=None):
         metrics.increment("registrations")
 
         return jsonify(username=username), 201
-         # -------------------------
+
+    # -------------------------
     # LOGIN
     # -------------------------
 
@@ -179,7 +183,8 @@ def create_app(test_config=None):
         return jsonify(
             users=db.list_users(exclude=username)
         )
-       # -------------------------
+
+    # -------------------------
     # DIRECT CONVERSATION
     # -------------------------
 
@@ -212,7 +217,7 @@ def create_app(test_config=None):
         )
         return jsonify(conversation_id=cid)
 
-# -------------------------
+    # -------------------------
     # CONVERSATIONS
     # -------------------------
 
@@ -233,18 +238,23 @@ def create_app(test_config=None):
     # -------------------------
 
     @app.post("/api/read/<path:conversation_id>")
-     def mark_read(conversation_id):
+    def mark_read(conversation_id):
         username = session.get("username")
         if not username:
             return jsonify(error="Login required."), 401
         if not db.mark_conversation_read(username, conversation_id):
             return jsonify(error="Conversation not found."), 404
-            socketio.emit(
+        socketio.emit(
             "conversations_changed", {},
             to=f"user:{username.casefold()}"
         )
         return jsonify(status="read", unread_count=0)
- @app.get("/api/history/<path:conversation_id>")
+
+    # -------------------------
+    # MESSAGE HISTORY
+    # -------------------------
+
+    @app.get("/api/history/<path:conversation_id>")
     def history(conversation_id):
 
         username = session.get("username")
@@ -262,7 +272,12 @@ def create_app(test_config=None):
         return jsonify(
             messages=db.get_messages(conversation_id)
         )
-         @app.post("/api/groups")
+
+    # -------------------------
+    # GROUP CONVERSATIONS
+    # -------------------------
+
+    @app.post("/api/groups")
     def groups():
 
         username = session.get("username")
@@ -271,7 +286,8 @@ def create_app(test_config=None):
             return jsonify(error="Login required."), 401
 
         data = request.get_json(silent=True) or {}
-try:
+
+        try:
             cid = db.create_group(
                 data.get("name", ""),
                 username,
@@ -288,37 +304,71 @@ try:
             )
 
         return jsonify(conversation_id=cid), 201
-@app.get("/api/metrics")
- def api_metrics():
-     if not session.get("username"):
+
+    # -------------------------
+    # SERVER METRICS
+    # -------------------------
+
+    @app.get("/api/metrics")
+    def api_metrics():
+
+        if not session.get("username"):
             return jsonify(error="Login required."), 401
-         return jsonify(metrics.snapshot())
- @socketio.on("connect")
+
+        return jsonify(metrics.snapshot())
+
+    # =====================================
+    # SOCKET.IO EVENTS
+    # =====================================
+
+    # -------------------------
+    # CONNECTION
+    # -------------------------
+
+    @socketio.on("connect")
     def on_connect(auth=None):
 
         username = session.get("username")
 
         if not username:
             return False
-     join_room(f"user:{username.casefold()}")
-   for conv in db.list_conversations(username):
-       join_room(f"conversation:{conv['conversation_id']}")
-metrics.increment("connections")
-emit(
+
+        join_room(f"user:{username.casefold()}")
+
+        # Auto-join every conversation this user belongs to, so live
+        # messages arrive even if the chat is not currently open.
+        for conv in db.list_conversations(username):
+            join_room(f"conversation:{conv['conversation_id']}")
+
+        metrics.increment("connections")
+
+        emit(
             "connection_status",
             {
                 "connected": True,
                 "username": username
             }
         )
- @socketio.on("disconnect")
+
+    # -------------------------
+    # DISCONNECTION
+    # -------------------------
+
+    @socketio.on("disconnect")
     def on_disconnect(reason=None):
 
         metrics.increment("disconnects")
- @socketio.on("join_conversation")
+
+    # -------------------------
+    # JOIN CONVERSATION
+    # -------------------------
+
+    @socketio.on("join_conversation")
     def on_join(data):
-username = session.get("username")
-cid = str(
+
+        username = session.get("username")
+
+        cid = str(
             (data or {}).get("conversation_id", "")
         )
 
@@ -334,21 +384,32 @@ cid = str(
             return
 
         join_room(f"conversation:{cid}")
-emit(
+
+        emit(
             "conversation_joined",
             {"conversation_id": cid}
         )
-@socketio.on("leave_conversation")
-def on_leave(data):
+
+    # -------------------------
+    # LEAVE CONVERSATION
+    # -------------------------
+
+    @socketio.on("leave_conversation")
+    def on_leave(data):
 
         leave_room(
             f"conversation:{str((data or {}).get('conversation_id', ''))}"
         )
- @socketio.on("send_message")
-def on_send(data):
-    
+
+    # -------------------------
+    # SEND MESSAGE
+    # -------------------------
+
+    @socketio.on("send_message")
+    def on_send(data):
 
         username = session.get("username")
+
         if not username:
 
             emit(
@@ -357,51 +418,76 @@ def on_send(data):
             )
 
             return
-            try:
+
+        try:
 
             message = normalize_message(
                 data,
                 default_sender=username
             )
+
             if message["sender"].casefold() != username.casefold():
 
                 raise ValueError(
                     "Sender does not match the logged-in account."
                 )
+
             if not db.user_can_access_conversation(
                 username,
                 message["conversation_id"]
             ):
+
                 raise ValueError(
                     "You are not a member of this conversation."
                 )
+
             stored, created = manager.store_message(message)
+
         except (ValueError, KeyError, TypeError) as exc:
 
             emit(
                 "chat_error",
                 {"error": str(exc)}
             )
+
             return
+
         if created:
             metrics.increment("messages_stored")
+
+        # Broadcast the message to ALL connected clients
+        # who have joined this conversation room.
+        # Deliver to each member's personal room. Every logged-in device
+        # of every member is in its own user room, so nobody misses a
+        # message because they had not opened the chat yet.
         for member in db.get_members(stored["conversation_id"]):
             socketio.emit(
                 "new_message",
                 stored,
                 to=f"user:{member.casefold()}"
             )
-         emit(
+
+        # Confirm successful storage to the sender.
+        emit(
             "message_ack",
             {
                 "message_id": stored["message_id"],
                 "stored": True
             }
         )
+
     return app
+
+
+# =====================================
+# RUN SERVER
+# =====================================
+
 if __name__ == "__main__":
+
     app = create_app()
-     socketio.run(
+
+    socketio.run(
         app,
         host="0.0.0.0",
         port=5000,
