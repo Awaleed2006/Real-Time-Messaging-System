@@ -109,3 +109,74 @@ def create_app(test_config=None):
         metrics.increment("registrations")
 
         return jsonify(username=username), 201
+         # -------------------------
+    # LOGIN
+    # -------------------------
+
+    @app.post("/api/login")
+    def login():
+
+        data = request.get_json(silent=True) or {}
+
+        user = db.get_user(
+            str(data.get("username", "")).strip()
+        )
+
+        if not user or not check_password_hash(
+            user["password_hash"],
+            str(data.get("password", ""))
+        ):
+
+            metrics.increment("login_failures")
+
+            return jsonify(
+                error="Invalid username or password."
+            ), 401
+
+        session["username"] = user["username"]
+
+        metrics.increment("logins")
+
+        return jsonify(username=user["username"])
+
+    # -------------------------
+    # LOGOUT
+    # -------------------------
+
+    @app.post("/api/logout")
+    def logout():
+
+        session.clear()
+
+        return jsonify(status="logged_out")
+
+    # -------------------------
+    # CURRENT USER
+    # -------------------------
+
+    @app.get("/api/me")
+    def me():
+
+        username = session.get("username")
+
+        if username:
+            return jsonify(username=username), 200
+
+        return jsonify(error="Not logged in."), 401
+
+    # -------------------------
+    # USERS
+    # -------------------------
+
+    @app.get("/api/users")
+    def users():
+
+        username = session.get("username")
+
+        if not username:
+            return jsonify(error="Login required."), 401
+
+        return jsonify(
+            users=db.list_users(exclude=username)
+        )
+
