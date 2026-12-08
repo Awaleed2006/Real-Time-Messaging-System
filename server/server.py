@@ -65,3 +65,47 @@ def create_app(test_config=None):
         if request.path == "/" or request.path.startswith("/static/"):
             resp.headers["Cache-Control"] = "no-store"
         return resp
+ # -------------------------
+    # HEALTH CHECK
+    # -------------------------
+
+    @app.get("/api/health")
+    def health():
+        return jsonify(status="ok")
+
+    # -------------------------
+    # REGISTER
+    # -------------------------
+
+    @app.post("/api/register")
+    def register():
+
+        data = request.get_json(silent=True) or {}
+
+        username = str(data.get("username", "")).strip()
+        password = str(data.get("password", ""))
+
+        if not 3 <= len(username) <= 24:
+            return jsonify(
+                error="Username must be 3–24 characters."
+            ), 400
+
+        if len(password) < 6:
+            return jsonify(
+                error="Password must contain at least 6 characters."
+            ), 400
+
+        try:
+            db.create_user(
+                username,
+                generate_password_hash(password)
+            )
+
+        except ValueError as exc:
+            return jsonify(error=str(exc)), 409
+
+        session["username"] = username
+
+        metrics.increment("registrations")
+
+        return jsonify(username=username), 201
