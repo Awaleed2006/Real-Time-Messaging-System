@@ -383,3 +383,6 @@ def on_send(data):
                 {"error": str(exc)}
             )
             return
+        if created:
+            metrics.increment("messages_stored")
+        
