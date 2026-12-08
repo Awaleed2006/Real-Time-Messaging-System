@@ -357,3 +357,14 @@ def on_send(data):
             )
 
             return
+            try:
+
+            message = normalize_message(
+                data,
+                default_sender=username
+            )
+            if message["sender"].casefold() != username.casefold():
+
+                raise ValueError(
+                    "Sender does not match the logged-in account."
+                )
