@@ -318,3 +318,19 @@ emit(
  @socketio.on("join_conversation")
     def on_join(data):
 username = session.get("username")
+cid = str(
+            (data or {}).get("conversation_id", "")
+        )
+
+        if not username or not db.user_can_access_conversation(
+            username, cid
+        ):
+
+            emit(
+                "chat_error",
+                {"error": "You cannot access this conversation."}
+            )
+
+            return
+
+        join_room(f"conversation:{cid}")
