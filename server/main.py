@@ -31,4 +31,13 @@ def ensure_local_client():
     except Exception as exc:
         print("WARNING: could not download the Socket.IO client:", exc)
         print("Download it manually from", CDN_URL)
-        print("and save it as", CLIENT_JS)        
+        print("and save it as", CLIENT_JS)   
+if __name__ == "__main__":
+    ensure_local_client()
+    print(f"Real-Time Messaging System: http://127.0.0.1:{PORT}")
+    print(f"Other devices (same Wi-Fi): http://{lan_ip()}:{PORT}")
+    socketio.run(
+        app,
+        host="0.0.0.0",
+        port=PORT,
+        allow_unsafe_werkzeug=True,
