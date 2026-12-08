@@ -292,3 +292,4 @@ try:
  def api_metrics():
      if not session.get("username"):
             return jsonify(error="Login required."), 401
+         return jsonify(metrics.snapshot())
