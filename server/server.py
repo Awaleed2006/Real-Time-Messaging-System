@@ -317,3 +317,4 @@ emit(
         metrics.increment("disconnects")
  @socketio.on("join_conversation")
     def on_join(data):
+username = session.get("username")
