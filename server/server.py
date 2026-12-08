@@ -293,3 +293,10 @@ try:
      if not session.get("username"):
             return jsonify(error="Login required."), 401
          return jsonify(metrics.snapshot())
+ @socketio.on("connect")
+    def on_connect(auth=None):
+
+        username = session.get("username")
+
+        if not username:
+            return False
