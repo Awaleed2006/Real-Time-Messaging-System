@@ -372,3 +372,6 @@ def on_send(data):
                 username,
                 message["conversation_id"]
             ):
+                raise ValueError(
+                    "You are not a member of this conversation."
+                )
