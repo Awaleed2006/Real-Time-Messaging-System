@@ -300,3 +300,4 @@ try:
 
         if not username:
             return False
+     join_room(f"user:{username.casefold()}")
