@@ -391,3 +391,11 @@ def on_send(data):
                 stored,
                 to=f"user:{member.casefold()}"
             )
+         emit(
+            "message_ack",
+            {
+                "message_id": stored["message_id"],
+                "stored": True
+            }
+        )
+    return app
