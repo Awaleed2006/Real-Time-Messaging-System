@@ -376,3 +376,10 @@ def on_send(data):
                     "You are not a member of this conversation."
                 )
             stored, created = manager.store_message(message)
+        except (ValueError, KeyError, TypeError) as exc:
+
+            emit(
+                "chat_error",
+                {"error": str(exc)}
+            )
+            return
