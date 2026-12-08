@@ -301,3 +301,7 @@ try:
         if not username:
             return False
      join_room(f"user:{username.casefold()}")
+   for conv in db.list_conversations(username):
+       join_room(f"conversation:{conv['conversation_id']}")
+metrics.increment("connections")
+       
