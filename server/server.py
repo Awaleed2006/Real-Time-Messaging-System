@@ -375,3 +375,4 @@ def on_send(data):
                 raise ValueError(
                     "You are not a member of this conversation."
                 )
+            stored, created = manager.store_message(message)
