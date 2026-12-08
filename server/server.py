@@ -368,3 +368,7 @@ def on_send(data):
                 raise ValueError(
                     "Sender does not match the logged-in account."
                 )
+            if not db.user_can_access_conversation(
+                username,
+                message["conversation_id"]
+            ):
