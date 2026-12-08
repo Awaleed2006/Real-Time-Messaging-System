@@ -65,3 +65,15 @@ async function markConversationRead(cid){
     refreshSidebar();
   }catch(e){showError("chatError",e.message)}
 }
+async function openConversation(cid,title,kind="direct",members=[]){
+  if(activeConversation&&socket?.connected)socket.emit("leave_conversation",{conversation_id:activeConversation});
+  activeConversation=cid;
+  $("chatTitle").textContent=title;
+  $("chatSubtitle").textContent=kind==="group"
+    ?`Group members (${members.length}): ${members.join(", ")}`
+    :"Messages are saved automatically.";
+  $("messages").innerHTML="";
+  // Restore locally queued messages immediately, even before the server responds.
+  loadPending().filter(m=>String(m.conversation_id)===String(cid)).forEach(addMessage);
+  $("messageInput").disabled=false;$("sendBtn").disabled=false;
+  if(socket?.connected)socket.emit("join_conversation",{conversation_id:cid});
