@@ -334,3 +334,7 @@ cid = str(
             return
 
         join_room(f"conversation:{cid}")
+emit(
+            "conversation_joined",
+            {"conversation_id": cid}
+        )
