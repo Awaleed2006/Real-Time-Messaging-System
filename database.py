@@ -50,5 +50,31 @@ class Database:
             conn.executemany("INSERT OR IGNORE INTO conversation_members(conversation_id,username) VALUES (?,?)", [(cid, first), (cid, second)])
         return cid
 
+    def create_group(self, name, owner, members):
+        name = str(name).strip()
+        if not name:
+            raise ValueError("Group name is required.")
+        if not isinstance(members, list):
+            raise ValueError("Members must be a list.")
+        all_members = list(dict.fromkeys([owner] + [str(x).strip() for x in members if str(x).strip()]))
+        if len(all_members) < 2:
+            raise ValueError("A group needs at least two members.")
+        with self.connect() as conn:
+            for member in all_members:
+                if not conn.execute("SELECT 1 FROM users WHERE username=? COLLATE NOCASE", (member,)).fetchone():
+                    raise ValueError(f"User '{member}' does not exist.")
+            cursor = conn.execute("INSERT INTO conversations(conversation_id,kind,title) VALUES (NULL,'group',?)", (name,))
+            cid = f"group:{cursor.lastrowid}"
+            conn.execute("UPDATE conversations SET conversation_id=? WHERE id=?", (cid, cursor.lastrowid))
+            conn.executemany("INSERT INTO conversation_members(conversation_id,username) VALUES (?,?)", [(cid, member) for member in all_members])
+        return cid
+
+    def user_can_access_conversation(self, username, cid):
+        with self.connect() as conn:
+            row = conn.execute("SELECT 1 FROM conversation_members WHERE conversation_id=? AND username=? COLLATE NOCASE", (cid, username)).fetchone()
+            return row is not None
+
+    
+
 
 
