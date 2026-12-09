@@ -14,7 +14,7 @@ class Database:
         conn.execute("PRAGMA foreign_keys = ON")
         return conn
 
-def initialize(self):
+    def initialize(self):
         schema = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
         with self.connect() as conn:
             conn.executescript(schema)
@@ -24,3 +24,14 @@ def initialize(self):
             with self.connect() as conn:
                 conn.execute("INSERT INTO users(username,password_hash) VALUES (?,?)", (username, password_hash))
         except sqlite3.IntegrityError as exc:
+            raise ValueError("That username is already taken.") from exc
+
+    def get_user(self, username):
+        with self.connect() as conn:
+            row = conn.execute("SELECT username,password_hash FROM users WHERE username=? COLLATE NOCASE", (username,)).fetchone()
+            return dict(row) if row else None
+
+    def list_users(self, exclude=None):
+        with self.connect() as conn:
+            rows = conn.execute("SELECT username FROM users WHERE username != ? COLLATE NOCASE ORDER BY username", (exclude or "",)).fetchall()
+            return [row["username"] for row in rows]
