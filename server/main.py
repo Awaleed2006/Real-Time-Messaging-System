@@ -20,25 +20,3 @@ def lan_ip():
         return "127.0.0.1"
     finally:
         s.close()
-def ensure_local_client():
-    """Save the Socket.IO browser client locally so other devices on the
-    network do not need internet access to load it."""
-    if CLIENT_JS.exists() and CLIENT_JS.stat().st_size > 10000:
-        return
-    try:
-        urllib.request.urlretrieve(CDN_URL, CLIENT_JS)
-        print("Downloaded Socket.IO client ->", CLIENT_JS)
-    except Exception as exc:
-        print("WARNING: could not download the Socket.IO client:", exc)
-        print("Download it manually from", CDN_URL)
-        print("and save it as", CLIENT_JS)   
-if __name__ == "__main__":
-    ensure_local_client()
-    print(f"Real-Time Messaging System: http://127.0.0.1:{PORT}")
-    print(f"Other devices (same Wi-Fi): http://{lan_ip()}:{PORT}")
-    socketio.run(
-        app,
-        host="0.0.0.0",
-        port=PORT,
-        allow_unsafe_werkzeug=True,
-         )
