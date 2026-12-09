@@ -29,6 +29,16 @@ def test_unread_count_and_mark_read(tmp_path):
     assert alice_chat["unread_count"] == 2
     assert bob_chat["unread_count"] == 1
 
+    assert db.mark_conversation_read("alice", cid) is True
+    alice_chat = next(c for c in db.list_conversations("alice")
+                      if c["conversation_id"] == cid)
+    assert alice_chat["unread_count"] == 0
+
+    save_message(db, "m4", cid, "bob")
+    alice_chat = next(c for c in db.list_conversations("alice")
+                      if c["conversation_id"] == cid)
+    assert alice_chat["unread_count"] == 1
+
     alice_chat = next(c for c in db.list_conversations("alice")
                       if c["conversation_id"] == cid)
     bob_chat = next(c for c in db.list_conversations("bob")
