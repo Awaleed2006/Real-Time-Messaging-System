@@ -22,6 +22,11 @@ def test_unread_count_and_mark_read(tmp_path):
     db = make_database(tmp_path / "chat.sqlite3")
     cid = db.ensure_direct_conversation("alice", "bob")
 
+
+def test_group_conversation_returns_all_members(tmp_path):
+    db = make_database(tmp_path / "chat.sqlite3")
+    cid = db.create_group("Project Team", "alice", ["bob", "carol"])
+
     save_message(db, "m1", cid, "bob")
     save_message(db, "m2", cid, "bob")
     save_message(db, "m3", cid, "alice")
