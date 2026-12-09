@@ -60,3 +60,5 @@ def test_group_conversation_returns_all_members(tmp_path):
 def test_non_member_cannot_mark_conversation_read(tmp_path):
     db = make_database(tmp_path / "chat.sqlite3")
     cid = db.ensure_direct_conversation("alice", "bob")
+
+    assert db.mark_conversation_read("carol", cid) is False
