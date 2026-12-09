@@ -5,7 +5,7 @@ def make_database(path):
     db.initialize()
     db.create_user("alice", "hash")
     db.create_user("bob", "hash")
-    db.create_user("carol", "hash" )
+    db.create_user("carol", "hash")
     return db
 
 def save_message(db, message_id, cid, sender, body="Hello"):
@@ -58,7 +58,7 @@ def test_group_conversation_returns_all_members(tmp_path):
                     if c["conversation_id"] == cid)
 
 def test_non_member_cannot_mark_conversation_read(tmp_path):
-    db = make_database(tmp_path / "chat.sqlite3")
+    db = make_database(tmp_path  / "chat.sqlite3")
     cid = db.ensure_direct_conversation("alice", "bob")
 
     assert db.mark_conversation_read("carol", cid) is False
