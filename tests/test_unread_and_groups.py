@@ -51,7 +51,12 @@ def test_group_conversation_returns_all_members(tmp_path):
     assert set(chat["members"]) == {"alice", "bob", "carol"}
     assert chat["unread_count"] == 0
 
+
     alice_chat = next(c for c in db.list_conversations("alice")
                       if c["conversation_id"] == cid)
     bob_chat = next(c for c in db.list_conversations("bob")
                     if c["conversation_id"] == cid)
+
+def test_non_member_cannot_mark_conversation_read(tmp_path):
+    db = make_database(tmp_path / "chat.sqlite3")
+    cid = db.ensure_direct_conversation("alice", "bob")
