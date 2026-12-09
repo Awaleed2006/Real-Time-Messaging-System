@@ -44,6 +44,13 @@ def test_group_conversation_returns_all_members(tmp_path):
                       if c["conversation_id"] == cid)
     assert alice_chat["unread_count"] == 1
 
+    chat = next(c for c in db.list_conversations("alice")
+                if c["conversation_id"] == cid)
+
+    assert chat["kind"] == "group"
+    assert set(chat["members"]) == {"alice", "bob", "carol"}
+    assert chat["unread_count"] == 0
+
     alice_chat = next(c for c in db.list_conversations("alice")
                       if c["conversation_id"] == cid)
     bob_chat = next(c for c in db.list_conversations("bob")
