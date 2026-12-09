@@ -13,3 +13,14 @@ class Database:
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON")
         return conn
+
+def initialize(self):
+        schema = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
+        with self.connect() as conn:
+            conn.executescript(schema)
+
+    def create_user(self, username, password_hash):
+        try:
+            with self.connect() as conn:
+                conn.execute("INSERT INTO users(username,password_hash) VALUES (?,?)", (username, password_hash))
+        except sqlite3.IntegrityError as exc:
