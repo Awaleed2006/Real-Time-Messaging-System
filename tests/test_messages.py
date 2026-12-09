@@ -9,3 +9,4 @@ def test_message_is_not_duplicated(tmp_path):
     manager=MessageManager(db)
     _,first=manager.store_message(message);_,second=manager.store_message(message)
     assert first is True and second is False
+    assert len(db.get_messages(cid)) == 1
