@@ -39,7 +39,7 @@ def test_group_conversation_returns_all_members(tmp_path):
                       if c["conversation_id"] == cid)
     assert alice_chat["unread_count"] == 0
 
-    save_message(db, "m4", cid, "bob")
+    save_message(db, "m4" , cid, "bob")
     alice_chat = next(c for c in db.list_conversations("alice")
                       if c["conversation_id"] == cid)
     assert alice_chat["unread_count"] == 1
