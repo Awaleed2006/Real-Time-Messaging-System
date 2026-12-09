@@ -25,3 +25,8 @@ def test_unread_count_and_mark_read(tmp_path):
     save_message(db, "m1", cid, "bob")
     save_message(db, "m2", cid, "bob")
     save_message(db, "m3", cid, "alice")
+
+    alice_chat = next(c for c in db.list_conversations("alice")
+                      if c["conversation_id"] == cid)
+    bob_chat = next(c for c in db.list_conversations("bob")
+                    if c["conversation_id"] == cid)
