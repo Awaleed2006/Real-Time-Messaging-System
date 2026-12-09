@@ -15,7 +15,7 @@ def save_message(db, message_id, cid, sender, body="Hello"):
         "sender": sender,
         "body": body,
         "timestamp": "2026-12-07T10:00:00Z",
-        "protocol": "json",
+        "protocol":  "json",
     })
 
 def test_unread_count_and_mark_read(tmp_path):
