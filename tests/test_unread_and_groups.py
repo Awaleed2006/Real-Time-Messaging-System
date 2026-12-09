@@ -5,7 +5,7 @@ def make_database(path):
     db.initialize()
     db.create_user("alice", "hash")
     db.create_user("bob", "hash")
-    db.create_user("carol", "hash")
+    db.create_user("carol", "hash" )
     return db
 
 def save_message(db, message_id, cid, sender, body="Hello"):
