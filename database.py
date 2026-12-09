@@ -35,3 +35,20 @@ class Database:
         with self.connect() as conn:
             rows = conn.execute("SELECT username FROM users WHERE username != ? COLLATE NOCASE ORDER BY username", (exclude or "",)).fetchall()
             return [row["username"] for row in rows]
+
+
+
+     @staticmethod
+    def direct_id(first, second):
+        a, b = sorted((first.casefold(), second.casefold()))
+        return f"dm:{a}:{b}"
+
+    def ensure_direct_conversation(self, first, second):
+        cid = self.direct_id(first, second)
+        with self.connect() as conn:
+            conn.execute("INSERT OR IGNORE INTO conversations(conversation_id,kind,title) VALUES (?,'direct',?)", (cid, f"{first} and {second}"))
+            conn.executemany("INSERT OR IGNORE INTO conversation_members(conversation_id,username) VALUES (?,?)", [(cid, first), (cid, second)])
+        return cid
+
+
+
