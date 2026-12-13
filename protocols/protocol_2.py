@@ -10,13 +10,11 @@ def encode(message):
     return "|".join(["P2", *head, *(quote(x, safe="") for x in tail)])
 
 def decode(packet):
-    if not isinstance(packet, str):
-        raise ValueError("Protocol 2 packet must be text.")
-    parts = packet.split("|", 4)
-    if len(parts) != 5 or parts[0] != "P2":
+    parts = packet.split("|") if isinstance(packet, str) else []
+    if len(parts) != 6 or parts[0] != "P2":
         raise ValueError("Invalid Protocol 2 packet.")
-    try:
-        extras = json.loads(base64.urlsafe_b64decode(parts[4].encode("ascii")).decode("utf-8"))
-    except Exception as exc:
-        raise ValueError("Invalid Protocol 2 payload.") from exc
-    return {"message_id": parts[1], "sender": parts[2], "conversation_id": parts[3], **extras}
+    message = {"message_id": parts[1], "sender": parts[2], "conversation_id": parts[3],
+               "body": unquote(parts[5]), "protocol": "compact"}
+    if parts[4]:
+        message["timestamp"] = unquote(parts[4])
+    return message
