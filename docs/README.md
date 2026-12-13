@@ -3,7 +3,7 @@
 A browser-based real-time chat application using Python, Flask, Flask-SocketIO and SQLite.
 
 ## Requirements
-- Python 3.12 (64-bit recommended)
+- Python 3.14 (64-bit recommended)
 - VS Code
 - A modern browser
 - Internet access for the Socket.IO browser client CDN on first page load
@@ -11,7 +11,7 @@ A browser-based real-time chat application using Python, Flask, Flask-SocketIO a
 Open this folder in VS Code, then choose Terminal > New Terminal and run:
 
 ```powershell
-py -3.12 -m venv .venv
+py -3.14 -m venv .venv
 .venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 pip install -r requirements.txt
