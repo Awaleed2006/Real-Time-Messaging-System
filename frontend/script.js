@@ -43,3 +43,29 @@ function connectSocket(){if(typeof io==="undefined"){showError("chatError","Coul
     // Always update the outside conversation list and unread badges.
     refreshSidebar();
   })}
+async function refreshSidebar(){try{const [conversations,users]=await Promise.all([api("/api/conversations"),api("/api/users")]);$("conversationList").innerHTML="";conversations.conversations.forEach(c=>{
+      const b=document.createElement("button");b.className="conversation";
+      if(c.conversation_id===activeConversation)b.classList.add("selected");
+      const avatar=document.createElement("span");avatar.className="avatar";avatar.textContent=(c.title||"?")[0].toUpperCase();
+      const wrap=document.createElement("span");wrap.className="item";
+      const title=document.createElement("strong");title.textContent=c.title;
+      const preview=document.createElement("small");
+      preview.textContent=c.kind==="group"?`Members: ${(c.members||[]).join(", ")}`:(c.last_message||"Direct message");
+      wrap.append(title,preview);b.append(avatar,wrap);
+      if(c.unread_count>0){const badge=document.createElement("span");badge.className="unread-badge";badge.textContent=c.unread_count>99?"99+":String(c.unread_count);badge.setAttribute("aria-label",`${c.unread_count} unread messages`);b.append(badge)}
+      b.onclick=()=>openConversation(c.conversation_id,c.title,c.kind,c.members||[]);
+      $("conversationList").append(b)
+    });$("userList").innerHTML="";users.users.forEach(username=>{const b=document.createElement("button");b.className="person";const avatar=document.createElement("span");avatar.className="avatar";avatar.textContent=username[0].toUpperCase();const wrap=document.createElement("span");wrap.className="item";const title=document.createElement("strong");title.textContent=username;const sub=document.createElement("small");sub.textContent="Start direct chat";wrap.append(title,sub);b.append(avatar,wrap);b.onclick=async()=>{try{const d=await api("/api/direct",{method:"POST",body:JSON.stringify({username})});await refreshSidebar();openConversation(d.conversation_id,username)}catch(e){showError("chatError",e.message)}};$("userList").append(b)})}catch(e){showError("chatError",e.message)}}
+// Re-fetch the open conversation after reconnecting. Socket.IO cannot replay
+// events sent while this device was offline, so history must be synchronized.
+async function syncActiveConversation(){
+  const cid=activeConversation;
+  if(!cid)return;
+  try{
+    const data=await api("/api/history/"+encodeURIComponent(cid));
+    // Ignore a late response if the user has opened a different conversation.
+    if(String(activeConversation)!==String(cid))return;
+    data.messages.forEach(addMessage);
+    await markConversationRead(cid);
+  }catch(e){showError("chatError",e.message)}
+}
