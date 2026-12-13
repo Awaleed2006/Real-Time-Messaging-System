@@ -20,3 +20,4 @@ def test_compact_delivery_and_metrics(tmp_path):
     sb.disconnect()
     assert a.get("/api/metrics").json["active_connections"] == 0
 
+
