@@ -18,6 +18,6 @@ def test_compact_delivery_and_metrics(tmp_path):
     assert data["active_connections"] == 2 and data["bytes_out_per_sec"] > 0
     sa.disconnect()
     sb.disconnect()
-    assert a.get("/api/metrics").json["active_connections"] == 0
+    assert a.get("/api/metrics").json["active_connections"] == 
 
 
