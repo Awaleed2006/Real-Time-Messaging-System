@@ -1,4 +1,5 @@
-
+import json
+import re
 from pathlib import Path
 
 from flask import Flask, jsonify, render_template, request, session
@@ -8,6 +9,8 @@ from werkzeug.security import generate_password_hash, check_password_hash
 from database.database import Database
 from server.message_manager import MessageManager
 from server.metrics import Metrics
+from server.client_handler import validate_sender
+from protocols import protocol_2
 from protocols.message_format import normalize_message
 
 
@@ -22,6 +25,14 @@ socketio = SocketIO(
 )
 
 metrics = Metrics()
+
+
+def message_id_of(data):
+    """Best-effort message ID from a payload that failed validation."""
+    if not isinstance(data, dict):
+        return None
+    parts = str(data.get("packet", "")).split("|")
+    return data.get("message_id") or (parts[1] if len(parts) > 1 else None)
 
 
 def create_app(test_config=None):
@@ -88,9 +99,11 @@ def create_app(test_config=None):
         username = str(data.get("username", "")).strip()
         password = str(data.get("password", ""))
 
-        if not 3 <= len(username) <= 24:
+        # Letters, digits and _ only: "|" and ":" are delimiters in
+        # Protocol 2 packets and conversation IDs.
+        if not re.fullmatch(r"[A-Za-z0-9_]{3,24}", username):
             return jsonify(
-                error="Username must be 3–24 characters."
+                error="Username must be 3–24 letters, digits or underscores."
             ), 400
 
         if len(password) < 6:
@@ -232,266 +245,3 @@ def create_app(test_config=None):
         return jsonify(
             conversations=db.list_conversations(username)
         )
-
-    # -------------------------
-    # MARK CONVERSATION AS READ
-    # -------------------------
-
-    @app.post("/api/read/<path:conversation_id>")
-    def mark_read(conversation_id):
-        username = session.get("username")
-        if not username:
-            return jsonify(error="Login required."), 401
-        if not db.mark_conversation_read(username, conversation_id):
-            return jsonify(error="Conversation not found."), 404
-        socketio.emit(
-            "conversations_changed", {},
-            to=f"user:{username.casefold()}"
-        )
-        return jsonify(status="read", unread_count=0)
-
-    # -------------------------
-    # MESSAGE HISTORY
-    # -------------------------
-
-    @app.get("/api/history/<path:conversation_id>")
-    def history(conversation_id):
-
-        username = session.get("username")
-
-        if not username:
-            return jsonify(error="Login required."), 401
-
-        if not db.user_can_access_conversation(
-            username, conversation_id
-        ):
-            return jsonify(
-                error="Conversation not found."
-            ), 404
-
-        return jsonify(
-            messages=db.get_messages(conversation_id)
-        )
-
-    # -------------------------
-    # GROUP CONVERSATIONS
-    # -------------------------
-
-    @app.post("/api/groups")
-    def groups():
-
-        username = session.get("username")
-
-        if not username:
-            return jsonify(error="Login required."), 401
-
-        data = request.get_json(silent=True) or {}
-
-        try:
-            cid = db.create_group(
-                data.get("name", ""),
-                username,
-                data.get("members", [])
-            )
-
-        except (ValueError, TypeError) as exc:
-            return jsonify(error=str(exc)), 400
-
-        for member in db.get_members(cid):
-            socketio.emit(
-                "conversations_changed", {},
-                to=f"user:{member.casefold()}"
-            )
-
-        return jsonify(conversation_id=cid), 201
-
-    # -------------------------
-    # SERVER METRICS
-    # -------------------------
-
-    @app.get("/api/metrics")
-    def api_metrics():
-
-        if not session.get("username"):
-            return jsonify(error="Login required."), 401
-
-        return jsonify(metrics.snapshot())
-
-    # =====================================
-    # SOCKET.IO EVENTS
-    # =====================================
-
-    # -------------------------
-    # CONNECTION
-    # -------------------------
-
-    @socketio.on("connect")
-    def on_connect(auth=None):
-
-        username = session.get("username")
-
-        if not username:
-            return False
-
-        join_room(f"user:{username.casefold()}")
-
-        # Auto-join every conversation this user belongs to, so live
-        # messages arrive even if the chat is not currently open.
-        for conv in db.list_conversations(username):
-            join_room(f"conversation:{conv['conversation_id']}")
-
-        metrics.increment("connections")
-
-        emit(
-            "connection_status",
-            {
-                "connected": True,
-                "username": username
-            }
-        )
-
-    # -------------------------
-    # DISCONNECTION
-    # -------------------------
-
-    @socketio.on("disconnect")
-    def on_disconnect(reason=None):
-
-        metrics.increment("disconnects")
-
-    # -------------------------
-    # JOIN CONVERSATION
-    # -------------------------
-
-    @socketio.on("join_conversation")
-    def on_join(data):
-
-        username = session.get("username")
-
-        cid = str(
-            (data or {}).get("conversation_id", "")
-        )
-
-        if not username or not db.user_can_access_conversation(
-            username, cid
-        ):
-
-            emit(
-                "chat_error",
-                {"error": "You cannot access this conversation."}
-            )
-
-            return
-
-        join_room(f"conversation:{cid}")
-
-        emit(
-            "conversation_joined",
-            {"conversation_id": cid}
-        )
-
-    # -------------------------
-    # LEAVE CONVERSATION
-    # -------------------------
-
-    @socketio.on("leave_conversation")
-    def on_leave(data):
-
-        leave_room(
-            f"conversation:{str((data or {}).get('conversation_id', ''))}"
-        )
-
-    # -------------------------
-    # SEND MESSAGE
-    # -------------------------
-
-    @socketio.on("send_message")
-    def on_send(data):
-
-        username = session.get("username")
-
-        if not username:
-
-            emit(
-                "chat_error",
-                {"error": "Login required."}
-            )
-
-            return
-
-        try:
-
-            message = normalize_message(
-                data,
-                default_sender=username
-            )
-
-            if message["sender"].casefold() != username.casefold():
-
-                raise ValueError(
-                    "Sender does not match the logged-in account."
-                )
-
-            if not db.user_can_access_conversation(
-                username,
-                message["conversation_id"]
-            ):
-
-                raise ValueError(
-                    "You are not a member of this conversation."
-                )
-
-            stored, created = manager.store_message(message)
-
-        except (ValueError, KeyError, TypeError) as exc:
-
-            emit(
-                "chat_error",
-                {"error": str(exc)}
-            )
-
-            return
-
-        if created:
-            metrics.increment("messages_stored")
-
-        # Broadcast the message to ALL connected clients
-        # who have joined this conversation room.
-        # Deliver to each member's personal room. Every logged-in device
-        # of every member is in its own user room, so nobody misses a
-        # message because they had not opened the chat yet.
-        for member in db.get_members(stored["conversation_id"]):
-            socketio.emit(
-                "new_message",
-                stored,
-                to=f"user:{member.casefold()}"
-            )
-
-        # Confirm successful storage to the sender.
-        emit(
-            "message_ack",
-            {
-                "message_id": stored["message_id"],
-                "stored": True
-            }
-        )
-
-    return app
-
-
-# =====================================
-# RUN SERVER
-# =====================================
-
-if __name__ == "__main__":
-
-    app = create_app()
-
-    socketio.run(
-        app,
-        host="0.0.0.0",
-        port=5000,
-        debug=True,
-        use_reloader=False,
-        allow_unsafe_werkzeug=True
-    )
