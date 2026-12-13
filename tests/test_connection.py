@@ -11,3 +11,9 @@ def test_register_and_login(tmp_path):
     assert client.post("/api/register",json={"username":"alice","password":"secret1"}).status_code == 201
     client.post("/api/logout")
     assert client.post("/api/login",json={"username":"alice","password":"secret1"}).status_code == 200
+
+def test_register_rejects_delimiters_in_username(tmp_path):
+    app=create_app({"TESTING":True,"DATABASE":str(tmp_path/"test.sqlite3"),"SECRET_KEY":"test"})
+    client=app.test_client()
+    for name in ("a|b", "a:b"):
+        assert client.post("/api/register",json={"username":name,"password":"secret1"}).status_code == 400
