@@ -6,7 +6,7 @@ def test_compact_delivery_and_metrics(tmp_path):
     a, b = app.test_client(), app.test_client()
     for client, name in ((a, "alice"), (b, "bob")):
         client.post("/api/register", json={"username": name, "password": "secret1"})
-    cid = a.post("/api/direct", json={"username": "bob"}).json["conversation_id"]
+    cid = a.post("/api/direct", json={"username": "bob" }).json["conversation_id"]
     sa = socketio.test_client(app, flask_test_client=a)
     sb = socketio.test_client(app, flask_test_client=b)
     body = "a|b % مرحبا"
