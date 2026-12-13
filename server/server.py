@@ -11,7 +11,7 @@ from server.message_manager import MessageManager
 from server.metrics import Metrics
 from server.client_handler import validate_sender
 from protocols import protocol_2
-from protocols.message_format import normalize_message
+
 
 
 
