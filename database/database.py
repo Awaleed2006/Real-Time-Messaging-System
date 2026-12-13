@@ -36,9 +36,7 @@ class Database:
             rows = conn.execute("SELECT username FROM users WHERE username != ? COLLATE NOCASE ORDER BY username", (exclude or "",)).fetchall()
             return [row["username"] for row in rows]
 
-
-
-     @staticmethod
+    @staticmethod
     def direct_id(first, second):
         a, b = sorted((first.casefold(), second.casefold()))
         return f"dm:{a}:{b}"
@@ -73,9 +71,8 @@ class Database:
         with self.connect() as conn:
             row = conn.execute("SELECT 1 FROM conversation_members WHERE conversation_id=? AND username=? COLLATE NOCASE", (cid, username)).fetchone()
             return row is not None
-    
-    
-     def get_members(self, cid):
+
+    def get_members(self, cid):
         with self.connect() as conn:
             rows = conn.execute("SELECT username FROM conversation_members WHERE conversation_id=?", (cid,)).fetchall()
             return [row["username"] for row in rows]
@@ -140,7 +137,7 @@ class Database:
             saved = conn.execute("SELECT * FROM messages WHERE message_id=?", (message["message_id"],)).fetchone()
             return dict(saved), True
 
-    def get_messages(self, cid, limit=200):
+    def get_messages(self, cid, limit=-1):  # -1 = full history in SQLite
         with self.connect() as conn:
             rows = conn.execute("SELECT message_id,conversation_id,sender,body,timestamp,protocol FROM messages WHERE conversation_id=? ORDER BY rowid DESC LIMIT ?", (cid, limit)).fetchall()
             return [dict(row) for row in reversed(rows)]
