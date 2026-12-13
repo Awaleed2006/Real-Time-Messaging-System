@@ -3,10 +3,11 @@ import base64
 import json
 
 def encode(message):
-    extras = {k: v for k, v in message.items() if k not in {"message_id", "sender", "conversation_id"}}
-    raw = json.dumps(extras, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    payload = base64.urlsafe_b64encode(raw).decode("ascii")
-    return "|".join(("P2", message["message_id"], message["sender"], message["conversation_id"], payload))
+    head = [message["message_id"], message["sender"], message["conversation_id"]]
+    if any("|" in field for field in head):
+        raise ValueError("Protocol 2 header fields cannot contain '|'.")
+    tail = [message.get("timestamp", ""), message.get("body", "")]
+    return "|".join(["P2", *head, *(quote(x, safe="") for x in tail)])
 
 def decode(packet):
     if not isinstance(packet, str):
