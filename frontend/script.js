@@ -69,3 +69,37 @@ async function syncActiveConversation(){
     await markConversationRead(cid);
   }catch(e){showError("chatError",e.message)}
 }
+async function markConversationRead(cid){
+  try{
+    await api("/api/read/"+encodeURIComponent(cid),{method:"POST"});
+    refreshSidebar();
+  }catch(e){showError("chatError",e.message)}
+}
+async function openConversation(cid,title,kind="direct",members=[]){
+  if(activeConversation&&socket?.connected)socket.emit("leave_conversation",{conversation_id:activeConversation});
+  activeConversation=cid;
+  $("chatTitle").textContent=title;
+  $("chatSubtitle").textContent=kind==="group"
+    ?`Group members (${members.length}): ${members.join(", ")}`
+    :"Messages are saved automatically.";
+  $("messages").innerHTML="";
+  // Restore locally queued messages immediately, even before the server responds.
+  loadPending().filter(m=>String(m.conversation_id)===String(cid)).forEach(addMessage);
+  $("messageInput").disabled=false;$("sendBtn").disabled=false;
+  if(socket?.connected)socket.emit("join_conversation",{conversation_id:cid});
+  try{
+    await api("/api/read/"+encodeURIComponent(cid),{method:"POST"});
+    const data=await api("/api/history/"+encodeURIComponent(cid));
+    data.messages.forEach(addMessage);
+    refreshSidebar();
+  }catch(e){showError("chatError",e.message)}
+}
+function addMessage(m){if(document.querySelector(`[data-mid="${esc(m.message_id)}"]`)){if(m.sender?.toLowerCase()===currentUser?.toLowerCase())removePending(m.message_id);return;}const box=document.createElement("div");box.className="bubble"+(m.sender.toLowerCase()===currentUser.toLowerCase()?" mine":"");box.dataset.mid=m.message_id;const body=document.createElement("div");body.textContent=m.body;const meta=document.createElement("div");meta.className="meta";meta.textContent=`${m.sender} · ${new Date(m.timestamp).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}${m.pending?" · Pending":""}`;box.append(body,meta);$("messages").append(box);$("messages").scrollTop=$("messages").scrollHeight}
+$("messageForm").addEventListener("submit",e=>{e.preventDefault();showError("chatError");const body=$("messageInput").value.trim();if(!body||!activeConversation)return;const message={message_id:uuid(),sender:currentUser,conversation_id:activeConversation,body,timestamp:new Date().toISOString(),protocol:$("protocolSelect").value,pending:true};const queue=loadPending();queue.push(message);savePending(queue);addMessage(message);$("messageInput").value="";if(socket?.connected){setMessageStatus(message.message_id,"Sending");sentAt.set(message.message_id,performance.now());socket.emit("send_message",makePayload(message))}});
+$("logoutBtn").onclick=async()=>{if(socket)socket.disconnect();await api("/api/logout",{method:"POST"});location.reload()};$("refreshBtn").onclick=refreshSidebar;
+$("groupBtn").onclick=async()=>{const name=prompt("Group name:");if(!name)return;const members=prompt("Other member usernames, separated by commas:");if(members===null)return;try{const d=await api("/api/groups",{method:"POST",body:JSON.stringify({name,members:members.split(",").map(x=>x.trim()).filter(Boolean)})});await refreshSidebar();const created=(await api("/api/conversations")).conversations.find(c=>c.conversation_id===d.conversation_id);openConversation(d.conversation_id,name,"group",created?.members||[])}catch(e){showError("chatError",e.message)}};
+// Live metrics panel, refreshed every second while open.
+let metricsTimer=null;
+async function showMetrics(){try{const data=await api("/api/metrics");$("metricsPanel").textContent=Object.entries(data).map(([k,v])=>`${k.replaceAll("_"," ")}: ${v}`).join("\n")}catch(e){showError("chatError",e.message)}}
+$("metricsBtn").onclick=()=>{const hidden=$("metricsPanel").classList.toggle("hidden");clearInterval(metricsTimer);if(!hidden){showMetrics();metricsTimer=setInterval(showMetrics,1000)}};
+(async()=>{try{const data=await api("/api/me");enterChat(data.username)}catch(_){}})();
